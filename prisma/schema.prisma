@@ -1,0 +1,295 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  PATIENT
+  CLINICIAN
+  ADMIN
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum DoctorType {
+  FULL
+  PART
+}
+
+enum DoctorStatus {
+  ACTIVE
+  INACTIVE
+  ON_LEAVE
+}
+
+enum StaffStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum AppointmentStatus {
+  PENDING
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+}
+
+enum AppointmentType {
+  GENERAL
+  SPECIALIST
+  EMERGENCY
+  FOLLOW_UP
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  UPI
+  NET_BANKING
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  REFUNDED
+}
+
+enum BillStatus {
+  UNPAID
+  PAID
+  PARTIAL
+}
+
+model User {
+  userID    Int      @id @default(autoincrement())
+  name      String
+  email     String   @unique
+  phone     String?  @unique
+  password  String
+  role      Role
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Patient {
+  id                       Int       @id @default(autoincrement())
+  first_name               String
+  last_name                String
+  date_of_birth            DateTime
+  gender                   Gender
+  phone                    String
+  email                    String
+  address                  String?
+  marital_status           String?
+  blood_group              String?
+  emergency_contact_name   String?
+  emergency_contact_number String?
+  img                      String?
+  colorCode                String?
+  medicalHistory           String?   @db.Text
+  userID                   String    @unique
+
+  appointments   Appointment[]
+  medicalRecords MedicalRecord[]
+  vitalSigns     VitalSigns[]
+  prescriptions  Prescription[]
+  payments       Payment[]
+  bills          PatientBill[]
+  ratings        Rating[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Doctor {
+  id             Int          @id @default(autoincrement())
+  first_name     String
+  last_name      String
+  specialization String
+  licenseNumber  String       @unique
+  phone          String
+  email          String
+  address        String?
+  img            String?
+  colorCode      String?
+  department     String
+  designation    String
+  bio            String?      @db.Text
+  type           DoctorType   @default(FULL)
+  status         DoctorStatus @default(ACTIVE)
+  userID         String       @unique
+
+  appointments   Appointment[]
+  medicalRecords MedicalRecord[]
+  prescriptions  Prescription[]
+  ratings        Rating[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Staff {
+  id           Int         @id @default(autoincrement())
+  first_name   String
+  last_name    String
+  role         String
+  phone        String
+  email        String
+  address      String?
+  department   String
+  status       StaffStatus @default(ACTIVE)
+  img          String?
+  colorCode    String?
+  joining_date DateTime    @default(now())
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Appointment {
+  id       Int               @id @default(autoincrement())
+  date     DateTime
+  time     String
+  status   AppointmentStatus @default(PENDING)
+  type     AppointmentType   @default(GENERAL)
+  note     String?
+
+  patientID Int
+  patient   Patient @relation(fields: [patientID], references: [id], onDelete: Cascade)
+
+  doctorID Int
+  doctor   Doctor @relation(fields: [doctorID], references: [id], onDelete: Cascade)
+
+  medicalRecords MedicalRecord[]
+  prescriptions  Prescription[]
+  payments       Payment[]
+  bills          PatientBill[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model MedicalRecord {
+  id         Int     @id @default(autoincrement())
+  diagnosis  String
+  treatment  String
+  notes      String? @db.Text
+  lab_test   String?
+  lab_result String?
+
+  patientID Int
+  patient   Patient @relation(fields: [patientID], references: [id], onDelete: Cascade)
+
+  doctorID Int
+  doctor   Doctor @relation(fields: [doctorID], references: [id], onDelete: Cascade)
+
+  appointmentID Int?
+  appointment   Appointment? @relation(fields: [appointmentID], references: [id])
+
+  vitalSigns VitalSigns[]
+
+  createdAt DateTime @default(now())
+}
+
+model VitalSigns {
+  id                 Int     @id @default(autoincrement())
+  blood_pressure     String
+  heart_rate         String
+  temperature        String
+  weight             String
+  height             String
+  respiratory_rate   String?
+  oxygen_saturation  String?
+
+  patientID Int
+  patient   Patient @relation(fields: [patientID], references: [id], onDelete: Cascade)
+
+  medicalRecordID Int?
+  medicalRecord   MedicalRecord? @relation(fields: [medicalRecordID], references: [id])
+
+  createdAt DateTime @default(now())
+}
+
+model Prescription {
+  id             Int      @id @default(autoincrement())
+  dateIssued     DateTime @default(now())
+  medicationList String   @db.Text
+  dosage         String?
+  duration       String?
+  notes          String?
+
+  appointmentID Int
+  appointment   Appointment @relation(fields: [appointmentID], references: [id])
+
+  patientID Int
+  patient   Patient @relation(fields: [patientID], references: [id], onDelete: Cascade)
+
+  doctorID Int
+  doctor   Doctor @relation(fields: [doctorID], references: [id], onDelete: Cascade)
+}
+
+model Payment {
+  id     Int           @id @default(autoincrement())
+  amount Decimal       @db.Decimal(10, 2)
+  method PaymentMethod
+  status PaymentStatus @default(PENDING)
+
+  appointmentID Int
+  appointment   Appointment @relation(fields: [appointmentID], references: [id])
+
+  patientID Int
+  patient   Patient @relation(fields: [patientID], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+}
+
+model PatientBill {
+  id         Int        @id @default(autoincrement())
+  items      Json
+  total      Decimal    @db.Decimal(10, 2)
+  discount   Decimal    @default(0) @db.Decimal(10, 2)
+  tax        Decimal    @default(0) @db.Decimal(10, 2)
+  grandTotal Decimal    @db.Decimal(10, 2)
+  status     BillStatus @default(UNPAID)
+
+  patientID Int
+  patient   Patient @relation(fields: [patientID], references: [id], onDelete: Cascade)
+
+  appointmentID Int?
+  appointment   Appointment? @relation(fields: [appointmentID], references: [id])
+
+  createdAt DateTime @default(now())
+}
+
+model Rating {
+  id      Int     @id @default(autoincrement())
+  rating  Int
+  comment String?
+
+  patientID Int
+  patient   Patient @relation(fields: [patientID], references: [id], onDelete: Cascade)
+
+  doctorID Int
+  doctor   Doctor @relation(fields: [doctorID], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+}
+
+model AuditLog {
+  id         Int      @id @default(autoincrement())
+  action     String
+  entityType String
+  entityId   String
+  userId     String
+  details    String?  @db.Text
+  createdAt  DateTime @default(now())
+}
